@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bio Email</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: #4B5358; font-family: sans-serif; color: white; }
+        .glass { background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .nav { background: rgba(39, 60, 44, 0.8); backdrop-filter: blur(15px); }
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; z-index: 99; }
+    </style>
+</head>
+<body>
+    <!-- Splash -->
+    <div id="splash" class="fixed inset-0 bg-[#4B5358] z-[100] flex items-center justify-center">
+        <img src="https://studio2link.ct.ws/uploads/1775483978528.png" class="w-40 animate-pulse">
+    </div>
+
+    <!-- Login & Verify -->
+    <div id="auth-box" class="p-6 max-w-sm mx-auto mt-20 text-center">
+        <img src="https://studio2link.ct.ws/uploads/1775483978528.png" class="w-24 mx-auto mb-8">
+        <div id="step1">
+            <input id="search" type="text" placeholder="ابحث عن مؤسسة (Ahmed)" class="w-full p-4 rounded-xl bg-white/10 outline-none mb-4">
+            <div id="results"></div>
+        </div>
+        <div id="step2" class="hidden glass p-6 rounded-3xl">
+            <h2 id="org-name" class="font-bold mb-4"></h2>
+            <input id="email" type="email" placeholder="user@dr.ahmed.net" class="w-full p-4 rounded-xl bg-white/5 border border-white/10 mb-4 text-center">
+            <button id="btn-v" class="w-full bg-white text-black py-4 rounded-xl font-bold">تحقق</button>
+            <button id="btn-c" class="hidden w-full bg-[#273C2C] text-white py-4 rounded-xl font-bold">استمرار</button>
+        </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dash" class="hidden pb-24">
+        <header class="h-16 nav flex items-center px-6 sticky top-0 border-b border-white/5">
+            <img src="https://studio2link.ct.ws/uploads/1775483978528.png" class="h-8">
+        </header>
+        <div class="p-6 max-w-md mx-auto">
+            <div id="t-inbox" class="tab">
+                <h3 class="font-bold mb-4">البريد الوارد</h3>
+                <div id="list" class="space-y-3"></div>
+            </div>
+            <div id="t-send" class="tab hidden space-y-4">
+                <input id="m-to" placeholder="إلى" class="w-full p-4 bg-white/5 rounded-xl outline-none border border-white/10">
+                <textarea id="m-body" placeholder="الرسالة" rows="5" class="w-full p-4 bg-white/5 rounded-xl outline-none border border-white/10"></textarea>
+                <input id="m-file" type="file" class="text-xs">
+                <button id="btn-s" class="w-full bg-blue-600 py-4 rounded-xl font-bold">إرسال</button>
+            </div>
+            <div id="t-user" class="tab hidden text-center pt-10">
+                <div id="u-icon" class="w-20 h-20 bg-white/10 rounded-full mx-auto mb-4 flex items-center justify-center text-3xl font-bold"></div>
+                <p id="u-mail" class="text-white/40 mb-10"></p>
+                <button onclick="location.reload()" class="w-full py-4 text-red-400 bg-white/5 rounded-xl">خروج</button>
+            </div>
+        </div>
+        <nav class="fixed bottom-6 inset-x-6 h-16 nav rounded-3xl flex justify-around items-center border border-white/10">
+            <button onclick="tab('inbox')" class="text-white">✉</button>
+            <button onclick="tab('send')" class="text-white/40">✎</button>
+            <button onclick="tab('user')" class="text-white/40">👤</button>
+        </nav>
+    </div>
+
+    <!-- Modal -->
+    <div id="mod" class="modal">
+        <div class="bg-white p-8 rounded-3xl text-black text-center w-64">
+            <p id="m-txt" class="mb-6 font-bold"></p>
+            <button onclick="document.getElementById('mod').style.display='none'" class="w-full bg-[#273C2C] text-white py-3 rounded-xl">موافق</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        const fb = initializeApp({
+            apiKey: "AIzaSyA2OPNS5KSFxHoYYWC7cVXc62hpr_LouYM",
+            projectId: "jjebebeb-2c06e",
+            appId: "1:667385210641:web:ba48afba8fc0a8ec358eb0"
+        });
+        const db = getFirestore(fb);
+        let myEmail = "";
+
+        const msg = (t) => { document.getElementById('m-txt').innerText = t; document.getElementById('mod').style.display = 'flex'; };
+        const view = (id) => { ['step1','step2','dash','auth-box'].forEach(v => document.getElementById(v)?.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); };
+        
+        window.tab = (id) => { 
+            document.querySelectorAll('.tab').forEach(t => t.classList.add('hidden')); 
+            document.getElementById('t-'+id).classList.remove('hidden');
+        };
+
+        setTimeout(() => document.getElementById('splash').style.display = 'none', 2000);
+
+        document.getElementById('search').oninput = (e) => {
+            const res = document.getElementById('results'); res.innerHTML = '';
+            if(e.target.value.toLowerCase().includes('ahmed')) {
+                res.innerHTML = `<div class="glass p-4 rounded-xl flex items-center gap-3 cursor-pointer" onclick="selOrg()"><img src="https://studio2link.ct.ws/uploads/1775484224865.jpg" class="w-10 h-10 rounded-full"> Dr Ahmed Moustaf</div>`;
+            }
+        };
+
+        window.selOrg = () => { document.getElementById('org-name').innerText = "Dr Ahmed Moustaf"; document.getElementById('step1').classList.add('hidden'); document.getElementById('step2').classList.remove('hidden'); };
+
+        document.getElementById('btn-v').onclick = () => {
+            const em = document.getElementById('email').value;
+            if(!em.endsWith("@dr.ahmed.net")) return msg("بريد غير صحيح");
+            myEmail = em; document.getElementById('btn-v').innerText = "جاري...";
+            setTimeout(() => { document.getElementById('btn-v').classList.add('hidden'); document.getElementById('btn-c').classList.remove('hidden'); }, 1000);
+        };
+
+        document.getElementById('btn-c').onclick = () => {
+            view('dash'); document.getElementById('u-mail').innerText = myEmail; document.getElementById('u-icon').innerText = myEmail[0].toUpperCase();
+            onSnapshot(query(collection(db, 'artifacts', 'bio-mail', 'public', 'data', 'messages')), (s) => {
+                const list = document.getElementById('list'); list.innerHTML = '';
+                s.docs.forEach(d => {
+                    const m = d.data();
+                    if(m.to === myEmail) list.innerHTML += `<div class="glass p-4 rounded-2xl"><b>${m.from.split('@')[0]}</b><p class="text-sm opacity-60">${m.body}</p></div>`;
+                });
+            });
+        };
+
+        document.getElementById('btn-s').onclick = async () => {
+            const to = document.getElementById('m-to').value, b = document.getElementById('m-body').value;
+            if(!to.endsWith("@dr.ahmed.net")) return msg("الإرسال متاح للمؤسسة فقط");
+            await addDoc(collection(db, 'artifacts', 'bio-mail', 'public', 'data', 'messages'), { from: myEmail, to, body: b, ts: serverTimestamp() });
+            msg("تم الإرسال"); tab('inbox');
+        };
+    </script>
+</body>
+</html>
+
